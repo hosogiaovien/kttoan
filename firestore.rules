@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // --- FIRESTORE SECURITY RULES ---
+    // Sao chép toàn bộ nội dung của file này và dán vào tab "Rules" (Quy tắc) 
+    // trong phần Firestore Database của Firebase Console.
+    
+    // 1. Quizzes: Mọi người đều có thể đọc bài tập (để học sinh làm bài). Chỉ giáo viên tạo bài mới được thêm/sửa.
+    match /quizzes/{quizId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // 2. Quiz Results (Kết quả điểm): Học sinh nộp điểm.
+    match /quiz_results/{resultId} {
+      allow read: if true;
+      allow create: if true;
+      allow update, delete: if request.auth != null; // Chỉ giáo viên mới xóa/sửa được
+    }
+
+    // 3. Classes (Lớp học): Bất kỳ ai cũng có thể đọc (để học sinh tìm lớp)
+    match /classes/{classId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // 4. Students (Tài khoản học sinh)
+    // CHÚ Ý BẢO MẬT: Ngăn chặn tải danh sách toàn bộ học sinh để tránh rò rỉ mật khẩu.
+    // Vì app dùng client-side check, chúng ta chỉ cho query giới hạn (limit <= 1).
+    match /students/{studentId} {
+      allow get: if true;
+      allow list: if request.auth != null || request.query.limit <= 1;
+      allow write: if request.auth != null;
+    }
+
+    // 5. Users (Tài khoản giáo viên / Admin)
+    match /users/{userId} {
+      allow get: if true;
+      allow list: if request.auth != null || request.query.limit <= 1; // Học sinh (ko auth) chỉ query 1 người, admin/GV được lấy danh sách
+      allow write: if request.auth != null && (request.auth.uid == userId || request.auth.token.email == 'hungquoc9@gmail.com'); 
+    }
+    
+    // Nếu có thư mục nào khác, bảo mật mặc định (chặn toàn bộ)
+    match /{document=**} {
+      allow read, write: if false; 
+    }
+  }
+}
